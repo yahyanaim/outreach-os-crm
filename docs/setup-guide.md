@@ -29,9 +29,9 @@ Use numeric stages and ISO timestamps. Do not add totals or footers to the five 
 
 ## Connect accounts
 
-1. For a new install run the README commands. For an existing instance run scripts/configure.py with your sheet URL, import the selected build files and apply db/schema.sql to an existing PostgreSQL database. The compose initialization runs only when the volume is first created.
+1. For a new install run the README commands. For an existing instance apply the verified schema after backup and merge node changes into the existing IDs as described in the Master Prompt. The compose initialization runs only when the volume is first created.
 2. Open n8n and create its local owner account. For the bundled stack choose a PostgreSQL credential using host postgres, port 5432, user and database outreach, and PG_PASSWORD from the local .env. Select it in all PostgreSQL nodes. Store .env securely with your backups.
-3. In a dedicated Google Cloud project enable Sheets, Drive and Gmail APIs. Configure Google Auth Platform for your own account. For an external app in test mode add your Google account as a test user. Create a Web application OAuth client. Copy the redirect URL displayed by n8n into Authorized redirect URIs exactly. In n8n create Google Sheets OAuth2 and Gmail OAuth2 credentials, enter the client ID and secret locally, sign in and review the requested scopes. Assign credentials to each matching node. Reconnect if testing authorization expires.
+3. In a dedicated Google Cloud project enable Sheets, Drive and Gmail APIs. Configure Google Auth Platform for your own account. For an external app in test mode add your Google account as a test user. Create a Web application OAuth client. Copy the redirect URL displayed by n8n into Authorized redirect URIs exactly. In n8n create Google Sheets OAuth2 and Gmail OAuth2 credentials, enter the client ID and secret locally, sign in and review the requested scopes. Assign credentials to each matching node. External Testing refresh tokens with these scopes expire after seven days. Reconnect each credential and verify a real read. For sustained operation follow the production and verification instructions in the Master Prompt.
 4. Verify the sheet ID and tab selection in Read leads. Execute just this read node and inspect the headers. Check Read sequence, Read config and Read suppression. Then run L with a real project URL in Review input. The local HTTP call must return subject and body. L never creates a Gmail draft.
 5. Optional services use separate Header Auth credentials. NVIDIA uses Authorization with Bearer followed by a space and the key. Places uses X-Goog-Api-Key with the key. Brevo uses api-key with the key. Check quotas first. Do not share access tokens or screenshots of secrets.
 
@@ -41,12 +41,12 @@ Use a second mailbox you control. In Leads enter a new unique lead_id, name, ema
 
 1. Run A manually twice. Confirm one Gmail draft, one DRAFT_CREATED event and DRAFT_READY. Read the text before sending it yourself.
 2. Run B after sending. Confirm SENT, stage 1 and next_due_at three days after the first send.
-3. Move next_due_at into the past for this test row only. Run A and check the follow-up in the same conversation. Reply from the second inbox and run B. Check the draft is gone, the row is REPLIED and the address appears on Suppression.
-4. Run A once more to confirm no new draft. Publish only the selected pair after these checks. A runs at 09:00 in Africa/Casablanca and B every 30 minutes. Keep Docker, the host and Ollama running.
+3. Wait for another daily slot and the scheduled due date. In a disposable test only, the owner may move next_due_at into the past for that row after the cap resets. Run A and check the follow-up in the same conversation. Reply from the second inbox and run B. Check the draft is gone, the row is REPLIED and the address appears on Suppression.
+4. With an available slot, run A once more to confirm suppression prevents any new draft. Publish only the selected pair after these checks. A runs at 09:00 in the configured workflow time zone and B every 30 minutes. Keep Docker, the host and Ollama running.
 
 ## Troubleshooting
 
-- Empty result: check the daily cap, due time, stage, approval, permission, suppression and prior claims. Claim counts today’s events in Africa/Casablanca, including outstanding claims. Avoid overlapping runs because concurrent transactions can see the same count.
+- Empty result: check the daily cap, due time, stage, approval, permission, suppression and prior claims. Claim counts today’s events in the configured workflow time zone, including outstanding claims. Both A variants and D call the same volatile PostgreSQL function in db/schema.sql. It serializes claims with a transaction lock. Use one cap, time zone and database across writers. Run python3 scripts/test-cap.py from the package root to verify concurrency.
 - A failure after Claim can leave a locked row. Check Gmail, Activity and outreach_events before intervening. Never clear a claim merely to retry a possible send.
 - For a controlled offline regression use T with PostgreSQL. It uses test inputs and removes its own temporary records after success. T does not prove OAuth works.
 - For Brevo, use only D and C with BREVO_AUTO, a verified sender and a reply_to mailbox watched by C. Check provider logs for bounces. Do not switch modes mid-sequence.

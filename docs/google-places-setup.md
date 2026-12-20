@@ -1,6 +1,6 @@
 # Optional discovery with Google Places
 
-Skip workflow 0 for a no-billing setup. Enter a lead manually in Leads and follow the [one-contact check](setup-guide.md#one-contact-check).
+For normal no-billing use, skip workflow 0. For evaluation only, eligible users can use the [Maps Demo Key](https://developers.google.com/maps/demo-key) subject to the demo terms. Production use requires the appropriate billing and credentials. Enter a lead manually in Leads and follow the [one-contact check](setup-guide.md#one-contact-check).
 
 1. Review your Google Cloud billing settings and quotas before enabling Places API (New). The text search requests rating, website and availability fields that can affect cost.
 2. Restrict a dedicated API key to Places API (New). Use an IP restriction only if you have a stable outbound IP. Save the key in n8n as Header Auth with the header X-Goog-Api-Key.

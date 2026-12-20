@@ -874,7 +874,7 @@
   },
   "settings": {
     "executionOrder": "v1",
-    "timezone": "Africa/Casablanca"
+    "timezone": "UTC"
   },
   "name": "GH · T · CRM example · no external calls",
   "active": false

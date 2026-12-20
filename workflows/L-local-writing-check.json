@@ -2,7 +2,8 @@
   "name": "GH · Live · Local writing check",
   "active": false,
   "settings": {
-    "executionOrder": "v1"
+    "executionOrder": "v1",
+    "timezone": "UTC"
   },
   "connections": {
     "Run manually": {
@@ -67,7 +68,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "parameters": {
-        "jsCode": "return [{json:{\"context\": \"Review this project before enabling scheduled drafts.\", \"repo\": \"https://github.com/OWNER/REPOSITORY\", \"limit\": 110}}]"
+        "jsCode": "return [{json:{\"context\": \"Review this project before enabling scheduled drafts.\", \"repo\": \"https://example.org/\", \"limit\": 110}}]"
       },
       "position": [
         260,

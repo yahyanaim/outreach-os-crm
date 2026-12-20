@@ -11,3 +11,5 @@ build/
 *token*.json
 *credential*.json
 __pycache__/
+
+backups/

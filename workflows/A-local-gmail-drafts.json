@@ -174,9 +174,9 @@
       "typeVersion": 2.6,
       "parameters": {
         "operation": "executeQuery",
-        "query": "INSERT INTO outreach_events(lead_id,stage,email)\nSELECT $1,$2::smallint,$3 WHERE NOT EXISTS(SELECT 1 FROM suppression WHERE lower(email)=lower($3))\nAND (SELECT count(*) FROM outreach_events WHERE created_at >= (date_trunc('day', now() AT TIME ZONE 'Africa/Casablanca') AT TIME ZONE 'Africa/Casablanca')) < $4::integer\nON CONFLICT DO NOTHING RETURNING lead_id,stage",
+        "query": "SELECT * FROM public.outreach_claim($1::text,$2::integer,$3::text,$4::integer,$5::text)",
         "options": {
-          "queryReplacement": "={{ [$json.lead_id,$json.stage,$json.email,Number($('Read config').all().find(i=>i.json.key==='daily_cap').json.value)] }}"
+          "queryReplacement": "={{ [$json.lead_id,$json.stage,$json.email,Number($('Read config').all().find(i=>i.json.key==='daily_cap').json.value),$now.zoneName] }}"
         }
       },
       "position": [
@@ -792,7 +792,7 @@
   },
   "settings": {
     "executionOrder": "v1",
-    "timezone": "Africa/Casablanca"
+    "timezone": "UTC"
   },
   "active": false
 }

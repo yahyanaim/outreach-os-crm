@@ -59,31 +59,25 @@ flowchart LR
 | [L](workflows/L-local-writing-check.json) | Manual | Calls the real local model without email or Sheets access |
 | [T](workflows/T-offline-check.json) | Manual | Tests scoring and reply logic with fixtures and a real PostgreSQL database |
 
-## Start with the CLI
-
-From a local clone, run these commands with Node 18+ and Python 3. The CLI has no npm dependencies. The package is private and runs from the repository.
-
-```sh
-npm start -- list
-npm start -- setup 'YOUR_GOOGLE_SHEETS_URL' --model qwen3:8b
-npm test
-```
-
-Setup generates local imports under **build/** and creates missing environment secrets. It does not publish workflows. The Python command below is an alternative to the setup command.
-
 ## Quick start
 
-For an existing installation, follow the [connection instructions](docs/setup-guide.md#connect-accounts). For a fresh installation on a Mac with Docker Desktop, Python 3 and Ollama:
+Extract the AIHubtools archive. Use the [Master Prompt](Outreach-OS-Master-Prompt.md) with the distributed Drive materials. No private repository, npm install or GitHub login is required. Work in the extracted folder. Start Docker Desktop and check for existing installations before running these commands. Use Python 3.9+ with zoneinfo, Node 18+ with npm, Docker Desktop and a private native copy of the workbook. macOS is the tested host.
+
+For a **new** installation, set the IANA time zone and available loopback port before setup. Paste the private Google Sheet URL at the prompt. Setup writes private local files. Import only from the generated build directory after preparing the owner account.
 
 ```sh
-git clone https://github.com/yahyanaim/outreach-os-crm.git
-cd outreach-os-crm
-python3 scripts/configure.py 'YOUR_GOOGLE_SHEETS_URL'
+chmod 644 db/schema.sql
+export OUTREACH_TZ=UTC OUTREACH_PORT=5682
+printf 'Private Sheet URL: '
+read -r SHEET_URL
+npm start -- list
+npm start -- setup "$SHEET_URL" --model qwen3:8b
+npm test
+docker compose config --quiet
 docker compose up -d
-ollama pull qwen3:8b
 ```
 
-Start Ollama with `ollama serve` if its app is not running. Open [n8n locally](http://127.0.0.1:5682). Import L, A local and B from **build/** using **Import from File**. Connect credentials and run the [one-contact check](docs/setup-guide.md#one-contact-check) before publishing. The config script creates a local .env and rewrites only build files. Keep both private.
+For a **repair**, first back up the database, encryption key, workflows and Google Sheet. Follow the repair section of the Master Prompt. Install the updated SQL before replacing any Claim node. Preserve IDs and avoid duplicate schedules. Never copy a fresh .env over an existing installation.
 
 ## Cost and credentials
 
@@ -91,7 +85,7 @@ Manual entry, local generation and Gmail drafts avoid a paid search or AI subscr
 
 ## Google Sheets schema
 
-Import the five [CSV templates](crm/) into separate tabs of a single private spreadsheet. Match tab names to file names without the extension. Keep the header row. Fill in Config before approving a lead. Existing Outreach CRM users can keep their workbook.
+Prefer the complete CRM workbook from Drive. Only if unavailable, import the five [CSV templates](crm/) into separate tabs for the operational subset. Match tab names to file names without the extension. Keep the header row. Fill in Config before approving a lead. Existing Outreach CRM users can keep their workbook.
 
 ## Documentation
 

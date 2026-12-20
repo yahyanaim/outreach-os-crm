@@ -1,11 +1,12 @@
 name: outreach-os-crm
 services:
   postgres:
+    restart: unless-stopped
     image: postgres:16-alpine
     environment:
       POSTGRES_USER: outreach
       POSTGRES_DB: outreach
-      POSTGRES_PASSWORD: ${PG_PASSWORD}
+      POSTGRES_PASSWORD: ${PG_PASSWORD:?Run setup first}
     volumes:
       - pg:/var/lib/postgresql/data
       - ./db/schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro
@@ -14,26 +15,28 @@ services:
       interval: 4s
       retries: 15
   n8n:
+    restart: unless-stopped
     image: n8nio/n8n:2.15.1
     depends_on:
       postgres:
         condition: service_healthy
     environment:
+      NODE_OPTIONS: "--network-family-autoselection-attempt-timeout=4000"
       DB_TYPE: postgresdb
       DB_POSTGRESDB_HOST: postgres
       DB_POSTGRESDB_DATABASE: outreach
       DB_POSTGRESDB_USER: outreach
-      DB_POSTGRESDB_PASSWORD: ${PG_PASSWORD}
-      N8N_ENCRYPTION_KEY: ${N8N_KEY}
+      DB_POSTGRESDB_PASSWORD: ${PG_PASSWORD:?Run setup first}
+      N8N_ENCRYPTION_KEY: ${N8N_KEY:?Run setup first}
       N8N_DIAGNOSTICS_ENABLED: "false"
       N8N_HOST: 127.0.0.1
-      N8N_EDITOR_BASE_URL: http://127.0.0.1:5682
-      WEBHOOK_URL: http://127.0.0.1:5682/
-      GENERIC_TIMEZONE: Africa/Casablanca
-      TZ: Africa/Casablanca
+      N8N_EDITOR_BASE_URL: http://127.0.0.1:${OUTREACH_PORT:-5682}
+      WEBHOOK_URL: http://127.0.0.1:${OUTREACH_PORT:-5682}/
+      GENERIC_TIMEZONE: ${OUTREACH_TZ:-UTC}
+      TZ: ${OUTREACH_TZ:-UTC}
       EXECUTIONS_DATA_MAX_AGE: 336
       N8N_SECURE_COOKIE: "false"
-    ports: ["127.0.0.1:5682:5678"]
+    ports: ["127.0.0.1:${OUTREACH_PORT:-5682}:5678"]
     volumes:
       - data:/home/node/.n8n
       - ./build:/imports:ro

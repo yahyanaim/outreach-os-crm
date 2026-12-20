@@ -977,7 +977,7 @@
   },
   "settings": {
     "executionOrder": "v1",
-    "timezone": "Africa/Casablanca"
+    "timezone": "UTC"
   },
   "active": false
 }
