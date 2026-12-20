@@ -1,5 +1,0 @@
-stage,send_after_days,name,goal,instructions,max_words
-0,0,Introduction,Explain the reason for writing,Ask one question,110
-1,3,Reminder,Refer to the prior note,Be brief,60
-2,7,Example,Offer one specific idea,Use supplied facts,110
-3,14,Close,End the sequence,Say this is the last note,70

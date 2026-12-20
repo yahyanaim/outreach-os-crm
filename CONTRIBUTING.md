@@ -4,4 +4,4 @@ Start from a branch, edit the portable files in workflows/ and run `npm test`. A
 
 Describe the changed CRM fields and the expected effect on existing leads. For changes to scheduling, include the first send time, latest send time and expected next date. Exercise T against an isolated test database. For live checks use your own inbox, leave schedules unpublished and never use production contacts as fixtures.
 
-Keep the MIT attribution and update both setup guides when configuration changes.
+Keep the MIT attribution and update the README when configuration changes.

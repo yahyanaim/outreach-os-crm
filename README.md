@@ -9,9 +9,9 @@ Find leads → Review permission → Draft in Gmail → Track replies → Stop o
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![n8n](https://img.shields.io/badge/n8n-2.x-ea4b71)](workflows)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-336791)](db/schema.sql)
-[![Ollama](https://img.shields.io/badge/Ollama-local-222222)](docs/setup-guide.md)
+[![Ollama](https://img.shields.io/badge/Ollama-local-222222)](#cost-and-credentials)
 
-[Quick start](#quick-start) · [Setup guide](docs/setup-guide.md) · [دليل الاستخدام](docs/guide-ar.md)
+[Quick start](#quick-start) · [Credentials](#cost-and-credentials) · [Google Sheets](#google-sheets-schema)
 
 </div>
 
@@ -61,7 +61,7 @@ flowchart LR
 
 ## Quick start
 
-Extract the AIHubtools archive. Use the [Master Prompt](Outreach-OS-Master-Prompt.md) with the distributed Drive materials. No private repository, npm install or GitHub login is required. Work in the extracted folder. Start Docker Desktop and check for existing installations before running these commands. Use Python 3.9+ with zoneinfo, Node 18+ with npm, Docker Desktop and a private native copy of the workbook. macOS is the tested host.
+Run these commands from the repository root. Start Docker Desktop and check for existing installations before running these commands. Use Python 3.9+ with zoneinfo, Node 18+ with npm, Docker Desktop and a private native copy of the workbook. macOS is the tested host.
 
 For a **new** installation, set the IANA time zone and available loopback port before setup. Paste the private Google Sheet URL at the prompt. Setup writes private local files. Import only from the generated build directory after preparing the owner account.
 
@@ -77,7 +77,7 @@ docker compose config --quiet
 docker compose up -d
 ```
 
-For a **repair**, first back up the database, encryption key, workflows and Google Sheet. Follow the repair section of the Master Prompt. Install the updated SQL before replacing any Claim node. Preserve IDs and avoid duplicate schedules. Never copy a fresh .env over an existing installation.
+For a **repair**, first back up the database, encryption key, workflows and Google Sheet. Install the updated SQL before replacing any Claim node. Preserve IDs and avoid duplicate schedules. Never copy a fresh .env over an existing installation.
 
 ## Cost and credentials
 
@@ -85,19 +85,11 @@ Manual entry, local generation and Gmail drafts avoid a paid search or AI subscr
 
 ## Google Sheets schema
 
-Prefer the complete CRM workbook from Drive. Only if unavailable, import the five [CSV templates](crm/) into separate tabs for the operational subset. Match tab names to file names without the extension. Keep the header row. Fill in Config before approving a lead. Existing Outreach CRM users can keep their workbook.
-
-## Documentation
-
-- [What changed from the three original workflows](docs/changes.md)
-- [Google Places setup and scoring](docs/google-places-setup.md)
-- [Setup, credentials and a one-contact trial](docs/setup-guide.md)
-- [Arabic instructions](docs/guide-ar.md)
-- [Contributing](CONTRIBUTING.md)
+Use a private Google Sheets copy of the CRM workbook supplied separately on Google Drive. Preserve the tab names and column headers. Fill in Config before approving a lead. Existing Outreach CRM users can keep their workbook.
 
 ## Contributing
 
-Run `node scripts/check.mjs` to check all workflow graphs and syntax. Test changes in a disposable CRM. Never commit build files, mailbox data or credentials.
+See [Contributing](CONTRIBUTING.md). Run `node scripts/check.mjs` to check all workflow graphs and syntax. Test changes in a disposable CRM. Never commit build files, mailbox data or credentials.
 
 ## License
 

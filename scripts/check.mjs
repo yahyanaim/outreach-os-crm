@@ -20,6 +20,7 @@ for (const file of readdirSync(base).filter(f=>f.endsWith('.json'))) {
  console.log(file,w.nodes.length,'nodes OK');
 }
 
+const appendHeaders = {"Activity": ["timestamp_utc", "lead_id", "email", "event", "stage", "detail"], "Leads": ["lead_id", "created_on", "name", "company", "role", "email", "phone", "linkedin", "country", "source", "segment", "priority", "context", "permission_basis", "approved", "suppressed", "status", "stage", "subject", "next_due_at", "last_sent_at", "draft_id", "thread_id", "message_id", "reply_category", "notes"], "Suppression": ["email_or_domain", "reason", "added_on", "added_by", "notes"]};
 const files = readdirSync(base).filter(f=>f.endsWith('.json'));
 assert.equal(files.length,8);
 for (const f of files) {
@@ -34,7 +35,7 @@ for (const f of files) {
   }
   if(n.parameters.operation==='append' && n.type.endsWith('googleSheets')){
    const tab=n.parameters.sheetName.value;
-   const fields=readFileSync(new URL('../crm/'+tab+'.csv',import.meta.url),'utf8').split(/\r?\n/)[0].split(',');
+   const fields=appendHeaders[tab];
    assert.deepEqual(n.parameters.columns.schema.map(c=>c.id),fields);
   }
  }

@@ -13,3 +13,12 @@ build/
 __pycache__/
 
 backups/
+
+# Distribution materials are maintained separately.
+/Outreach-OS-*
+/SHA256SUMS
+/docs/
+/crm/
+*.zip
+*.xlsx
+*.pdf
