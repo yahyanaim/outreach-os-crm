@@ -46,7 +46,7 @@ Use a second mailbox you control. In Leads enter a new unique lead_id, name, ema
 
 ## Troubleshooting
 
-- Empty result: check the daily cap, due time, stage, approval, permission, suppression and prior claims. The cap applies per run. A repeat run may select another lead.
+- Empty result: check the daily cap, due time, stage, approval, permission, suppression and prior claims. Claim counts today’s events in Africa/Casablanca, including outstanding claims. Avoid overlapping runs because concurrent transactions can see the same count.
 - A failure after Claim can leave a locked row. Check Gmail, Activity and outreach_events before intervening. Never clear a claim merely to retry a possible send.
 - For a controlled offline regression use T with PostgreSQL. It uses test inputs and removes its own temporary records after success. T does not prove OAuth works.
 - For Brevo, use only D and C with BREVO_AUTO, a verified sender and a reply_to mailbox watched by C. Check provider logs for bounces. Do not switch modes mid-sequence.
