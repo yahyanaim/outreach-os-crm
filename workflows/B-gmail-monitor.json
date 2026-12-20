@@ -1,0 +1,974 @@
+{
+  "name": "GH · B · Gmail thread monitor",
+  "description": "Adapted from hitb1099/outreach-os · Email Reply Tracker and Automated Follow-Up System · PDF sequence and Outreach CRM",
+  "nodes": [
+    {
+      "id": "c263a103-a217-4b38-9626-0a6320464396",
+      "name": "Run manually",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "parameters": {},
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "067740a5-a7e6-408c-b299-720022be5e6a",
+      "name": "Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "*/30 * * * *"
+            }
+          ]
+        }
+      },
+      "notes": "outreach-os · Every Day at 9 AM → Schedule\n"
+    },
+    {
+      "id": "4f3d3673-055f-48a9-aed3-336678e4e45c",
+      "name": "Read sequence",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.6,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_SPREADSHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Sequence"
+        },
+        "operation": "read",
+        "options": {}
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "notes": "outreach-os · Read Emailed Leads → Read sequence\n"
+    },
+    {
+      "id": "ab1b72ce-5a8b-49dd-a9e6-1582949b1ed6",
+      "name": "Open threads",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "    SELECT DISTINCT ON (lead_id) lead_id, stage, email, state, draft_id, thread_id\n    FROM outreach_events\n    WHERE state IN ('DRAFT_READY', 'SENT') AND thread_id IS NOT NULL\n      AND created_at > now() - interval '60 days'\n    ORDER BY lead_id, stage DESC;\n",
+        "options": {}
+      },
+      "position": [
+        480,
+        0
+      ],
+      "executeOnce": true
+    },
+    {
+      "id": "109717b7-6fe4-4e16-9532-91bb07f886bd",
+      "name": "Read thread",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        960,
+        0
+      ],
+      "parameters": {
+        "resource": "thread",
+        "operation": "get",
+        "threadId": "={{ $json.thread_id }}",
+        "simple": false,
+        "options": {}
+      },
+      "notes": "outreach-os · Search for Reply → Read thread\n"
+    },
+    {
+      "id": "751bb271-a344-425c-ba98-f534d1c9b578",
+      "name": "Classify",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "  const ev = $('Open threads').item.json;\n  const days = $('Read sequence').all().map(i => i.json)\n    .sort((a, b) => Number(a.stage) - Number(b.stage)).map(r => Number(r.send_after_days));\n  const lastStage = days.length - 1;\n  const msgs = $json.messages || [];\n  const has = (m, label) => (m.labelIds || []).includes(label);\n  const inbound = msgs.filter(m => !has(m, 'SENT') && !has(m, 'DRAFT'));\n  const sent = msgs.filter(m => has(m, 'SENT'))\n    .sort((a, b) => Number(a.internalDate) - Number(b.internalDate));\n  const out = { ...ev, action: 'NONE' };\n  if (inbound.length) {\n    out.action = 'REPLIED';\n  } else if (ev.state === 'DRAFT_READY' && sent.length >= ev.stage + 1) {\n    const first = Number(sent[0].internalDate);\n    const last = sent[sent.length - 1];\n    const t = Number(last.internalDate);\n    out.action = 'SENT';\n    out.message_id = last.id;\n    out.sent_at = new Date(t).toISOString();\n    out.next_stage = ev.stage + 1;\n    out.status = ev.stage < lastStage ? 'SENT' : 'DONE';\n    out.next_due_at = ev.stage < lastStage\n      ? new Date(Math.max(t + 2 * 864e5, first + days[ev.stage + 1] * 864e5)).toISOString() : '';\n  }\n  return { json: out };\n"
+      },
+      "position": [
+        1200,
+        0
+      ]
+    },
+    {
+      "id": "f375a4b2-1686-40fb-a7f1-15b8f78a6277",
+      "name": "Sent",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "67a06015-074e-4dcf-8fe5-535f1643e0f1",
+              "leftValue": "={{ $json.action==='SENT' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "position": [
+        1440,
+        0
+      ]
+    },
+    {
+      "id": "15e9468c-3b6c-4ac2-aa76-a38f47f10217",
+      "name": "Mark sent",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE outreach_events SET state='SENT',message_id=$3,sent_at=$4 WHERE lead_id=$1 AND stage=$2 RETURNING *",
+        "options": {
+          "queryReplacement": "={{ [$json.lead_id,$json.stage,$json.message_id,$json.sent_at] }}"
+        }
+      },
+      "position": [
+        1680,
+        0
+      ]
+    },
+    {
+      "id": "859f893a-c20c-4f62-96ee-9b8f3cb34d6a",
+      "name": "Update sent",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.6,
+      "position": [
+        1920,
+        0
+      ],
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_SPREADSHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Leads"
+        },
+        "operation": "update",
+        "options": {
+          "cellFormat": "RAW"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "lead_id": "={{ $('Classify').item.json.lead_id }}",
+            "status": "={{ $('Classify').item.json.status }}",
+            "stage": "={{ $('Classify').item.json.next_stage }}",
+            "last_sent_at": "={{ $('Classify').item.json.sent_at }}",
+            "next_due_at": "={{ $('Classify').item.json.next_due_at }}",
+            "message_id": "={{ $('Classify').item.json.message_id }}",
+            "draft_id": ""
+          },
+          "matchingColumns": [
+            "lead_id"
+          ],
+          "schema": [
+            {
+              "id": "lead_id",
+              "displayName": "lead_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "stage",
+              "displayName": "stage",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_sent_at",
+              "displayName": "last_sent_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "next_due_at",
+              "displayName": "next_due_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "message_id",
+              "displayName": "message_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "draft_id",
+              "displayName": "draft_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        }
+      },
+      "executeOnce": false,
+      "alwaysOutputData": true,
+      "notes": "outreach-os · Update Status to FollowedUp → Update sent\n"
+    },
+    {
+      "id": "32ce213b-9511-44f8-be6d-9371093dbad8",
+      "name": "Log send",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.6,
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_SPREADSHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Activity"
+        },
+        "operation": "append",
+        "options": {
+          "cellFormat": "RAW"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "timestamp_utc": "={{ $now.toUTC().toISO() }}",
+            "event": "SENT",
+            "detail": "Log send",
+            "lead_id": "={{ $('Classify').item.json.lead_id }}",
+            "email": "={{ $('Classify').item.json.email }}",
+            "stage": "={{ $('Classify').item.json.stage }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "timestamp_utc",
+              "displayName": "timestamp_utc",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "event",
+              "displayName": "event",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "detail",
+              "displayName": "detail",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "lead_id",
+              "displayName": "lead_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "stage",
+              "displayName": "stage",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        }
+      },
+      "position": [
+        2160,
+        0
+      ],
+      "executeOnce": false,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "f2712950-7db8-4dba-ad34-ac642847ba59",
+      "name": "Reply",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1680,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "42e7593b-e8ab-4f17-876f-949afbb6c48f",
+              "leftValue": "={{ $json.action==='REPLIED' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "notes": "outreach-os · Reply Found or 3 Days? → Reply\n"
+    },
+    {
+      "id": "98cf1551-7bca-483d-a41c-551d082778b8",
+      "name": "Stop",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH s AS (INSERT INTO suppression(email,reason) VALUES($1,'REPLIED') ON CONFLICT DO NOTHING)\n , stopped AS (UPDATE outreach_events SET state='REPLIED' WHERE lead_id=$2 AND state IN ('DRAFT_READY','CLAIMED','SENT') AND stage<=$3 RETURNING lead_id,stage) SELECT DISTINCT lead_id FROM stopped",
+        "options": {
+          "queryReplacement": "={{ [$('Classify').item.json.email,$('Classify').item.json.lead_id,$('Classify').item.json.stage] }}"
+        }
+      },
+      "position": [
+        1920,
+        300
+      ]
+    },
+    {
+      "id": "ca1d3f8b-1caf-4e89-b6a4-4cb26e001199",
+      "name": "Pending draft",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "ac9e6b74-9ed1-4338-b69b-99d60a93c1b6",
+              "leftValue": "={{ $('Classify').item.json.state==='DRAFT_READY' && !!$('Classify').item.json.draft_id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "position": [
+        2160,
+        300
+      ]
+    },
+    {
+      "id": "7e4545f6-f1de-443f-93fb-c21c7351d5a5",
+      "name": "Delete draft",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "parameters": {
+        "resource": "draft",
+        "operation": "delete",
+        "messageId": "={{ $('Classify').item.json.draft_id }}"
+      },
+      "position": [
+        2400,
+        300
+      ],
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "dbc05c28-1112-404f-8db6-af581d43de77",
+      "name": "Update replied",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.6,
+      "position": [
+        2640,
+        300
+      ],
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_SPREADSHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Leads"
+        },
+        "operation": "update",
+        "options": {
+          "cellFormat": "RAW"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "lead_id": "={{ $('Classify').item.json.lead_id }}",
+            "status": "REPLIED",
+            "next_due_at": "",
+            "suppressed": "YES",
+            "draft_id": ""
+          },
+          "matchingColumns": [
+            "lead_id"
+          ],
+          "schema": [
+            {
+              "id": "lead_id",
+              "displayName": "lead_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "next_due_at",
+              "displayName": "next_due_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "suppressed",
+              "displayName": "suppressed",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "draft_id",
+              "displayName": "draft_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        }
+      },
+      "executeOnce": false,
+      "alwaysOutputData": true,
+      "notes": "outreach-os · Update Status to Replied → Update replied\n"
+    },
+    {
+      "id": "7d0e2abb-7298-44a9-9b72-8953d329516e",
+      "name": "Add to suppression",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.6,
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_SPREADSHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Suppression"
+        },
+        "operation": "append",
+        "options": {
+          "cellFormat": "RAW"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "email_or_domain": "={{ $('Classify').item.json.email }}",
+            "reason": "REPLIED",
+            "added_on": "={{ $now.toISODate() }}",
+            "added_by": "n8n"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "email_or_domain",
+              "displayName": "email_or_domain",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "reason",
+              "displayName": "reason",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "added_on",
+              "displayName": "added_on",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "added_by",
+              "displayName": "added_by",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        }
+      },
+      "position": [
+        2880,
+        300
+      ],
+      "executeOnce": false,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "a54ec77a-1725-482c-819b-03880997f169",
+      "name": "Log reply",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.6,
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_SPREADSHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Activity"
+        },
+        "operation": "append",
+        "options": {
+          "cellFormat": "RAW"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "timestamp_utc": "={{ $now.toUTC().toISO() }}",
+            "event": "REPLIED",
+            "detail": "Log reply",
+            "lead_id": "={{ $('Classify').item.json.lead_id }}",
+            "email": "={{ $('Classify').item.json.email }}",
+            "stage": "={{ $('Classify').item.json.stage }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "timestamp_utc",
+              "displayName": "timestamp_utc",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "event",
+              "displayName": "event",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "detail",
+              "displayName": "detail",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "lead_id",
+              "displayName": "lead_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "stage",
+              "displayName": "stage",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        }
+      },
+      "position": [
+        3120,
+        300
+      ],
+      "executeOnce": false,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "e6c34eb8-00f1-4d86-a407-486da659df20",
+      "name": "Process Each Lead",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        720,
+        0
+      ],
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Schedule": {
+      "main": [
+        [
+          {
+            "node": "Read sequence",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run manually": {
+      "main": [
+        [
+          {
+            "node": "Read sequence",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read sequence": {
+      "main": [
+        [
+          {
+            "node": "Open threads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Open threads": {
+      "main": [
+        [
+          {
+            "node": "Process Each Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read thread": {
+      "main": [
+        [
+          {
+            "node": "Classify",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classify": {
+      "main": [
+        [
+          {
+            "node": "Sent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sent": {
+      "main": [
+        [
+          {
+            "node": "Mark sent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark sent": {
+      "main": [
+        [
+          {
+            "node": "Update sent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update sent": {
+      "main": [
+        [
+          {
+            "node": "Log send",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply": {
+      "main": [
+        [
+          {
+            "node": "Stop",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Process Each Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Stop": {
+      "main": [
+        [
+          {
+            "node": "Pending draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pending draft": {
+      "main": [
+        [
+          {
+            "node": "Delete draft",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Update replied",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete draft": {
+      "main": [
+        [
+          {
+            "node": "Update replied",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update replied": {
+      "main": [
+        [
+          {
+            "node": "Add to suppression",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add to suppression": {
+      "main": [
+        [
+          {
+            "node": "Log reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process Each Lead": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Read thread",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log reply": {
+      "main": [
+        [
+          {
+            "node": "Process Each Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log send": {
+      "main": [
+        [
+          {
+            "node": "Process Each Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Africa/Casablanca"
+  },
+  "active": false
+}

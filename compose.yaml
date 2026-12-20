@@ -1,0 +1,42 @@
+name: outreach-os-crm
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: outreach
+      POSTGRES_DB: outreach
+      POSTGRES_PASSWORD: ${PG_PASSWORD}
+    volumes:
+      - pg:/var/lib/postgresql/data
+      - ./db/schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U outreach"]
+      interval: 4s
+      retries: 15
+  n8n:
+    image: n8nio/n8n:2.15.1
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB_TYPE: postgresdb
+      DB_POSTGRESDB_HOST: postgres
+      DB_POSTGRESDB_DATABASE: outreach
+      DB_POSTGRESDB_USER: outreach
+      DB_POSTGRESDB_PASSWORD: ${PG_PASSWORD}
+      N8N_ENCRYPTION_KEY: ${N8N_KEY}
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_HOST: 127.0.0.1
+      N8N_EDITOR_BASE_URL: http://127.0.0.1:5682
+      WEBHOOK_URL: http://127.0.0.1:5682/
+      GENERIC_TIMEZONE: Africa/Casablanca
+      TZ: Africa/Casablanca
+      EXECUTIONS_DATA_MAX_AGE: 336
+      N8N_SECURE_COOKIE: "false"
+    ports: ["127.0.0.1:5682:5678"]
+    volumes:
+      - data:/home/node/.n8n
+      - ./build:/imports:ro
+volumes:
+  pg:
+  data:

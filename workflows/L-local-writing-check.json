@@ -1,0 +1,130 @@
+{
+  "name": "GH · Live · Local writing check",
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "connections": {
+    "Run manually": {
+      "main": [
+        [
+          {
+            "node": "Review input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Review input": {
+      "main": [
+        [
+          {
+            "node": "Build request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build request": {
+      "main": [
+        [
+          {
+            "node": "Write draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write draft": {
+      "main": [
+        [
+          {
+            "node": "Check response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodes": [
+    {
+      "id": "9ac6c5bd-a5dd-4876-bb04-4a2e1b6c003f",
+      "name": "Run manually",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "parameters": {},
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "name": "Review input",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "return [{json:{\"context\": \"Review this project before enabling scheduled drafts.\", \"repo\": \"https://github.com/OWNER/REPOSITORY\", \"limit\": 110}}]"
+      },
+      "position": [
+        260,
+        0
+      ],
+      "id": "65f99799-3e6e-40ae-b205-21d1ce06cd8d"
+    },
+    {
+      "name": "Build request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "const f=$json;return [{json:{request:{messages:[{role:'system',content:'Return only a JSON object with subject and body strings. Write a short English internal review email to the repository owner. Use the exact URL in the text. No placeholders, no invented details, no signature. Ask one specific question. Stay under '+f.limit+' words.'},{role:'user',content:f.context+' '+f.repo}]}}}]"
+      },
+      "position": [
+        520,
+        0
+      ],
+      "id": "1a0892d3-e55e-44d4-a94b-7f9f7ca53c24"
+    },
+    {
+      "id": "05d1eeb9-3983-4983-a4b1-130800e325a9",
+      "name": "Write draft",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:11434/api/chat",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({model:'qwen3:8b',messages:$json.request.messages,format:'json',think:false,stream:false,options:{temperature:0.2,num_predict:600} }) }}",
+        "options": {
+          "timeout": 180000
+        }
+      },
+      "position": [
+        780,
+        0
+      ],
+      "notes": "Local Ollama · Qwen3 8B",
+      "notesInFlow": true,
+      "retryOnFail": false,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "name": "Check response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "const d=JSON.parse($json.message.content),f=$('Review input').first().json;\nif(!d.subject||/[\\r\\n]/.test(d.subject)||!d.body.includes(f.repo)||d.body.trim().split(/\\s+/).length>Number(f.limit))throw Error('Review response');\nreturn [{json:{subject:d.subject,body:d.body,model:$json.model}}]"
+      },
+      "position": [
+        1040,
+        0
+      ],
+      "id": "942e07da-e4c9-4a97-ac57-7185901f4699"
+    }
+  ]
+}
