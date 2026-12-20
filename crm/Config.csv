@@ -1,0 +1,10 @@
+key,value,description
+send_mode,GMAIL_DRAFT,
+sender_name,Your Name,
+sender_email,,
+reply_to,,
+product_name,Your SaaS,
+product_pitch,,
+language,English,
+daily_cap,1,
+model_id,,

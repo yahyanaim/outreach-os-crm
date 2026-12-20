@@ -23,6 +23,12 @@ A founder wants to follow up after a demo. A teammate needs to see what happened
 
 This adaptation of [hitb1099/outreach-os](https://github.com/hitb1099/outreach-os/tree/00dfad3b9ed23f4fd651444cf3a14e7d4c93ef64) keeps its scoring rules and changes the email and reply flows to match the Outreach CRM. The original MIT license is included. No personal CRM, tokens or live execution exports are bundled.
 
+## Real use cases
+
+- **Demo requests** — use the specific question from the demo as context. Review the answer before sending it.
+- **Small service teams** — record the last contact and next due date in the shared sheet. Stop reminders after a reply.
+- **Agency prospect review** — collect candidates with 0. A person verifies the address and permission before approving a draft.
+
 ## The full pipeline
 
 ```mermaid
@@ -53,6 +59,18 @@ flowchart LR
 | [L](workflows/L-local-writing-check.json) | Manual | Calls the real local model without email or Sheets access |
 | [T](workflows/T-offline-check.json) | Manual | Tests scoring and reply logic with fixtures and a real PostgreSQL database |
 
+## Start with the CLI
+
+From a local clone, run these commands with Node 18+ and Python 3. The CLI has no npm dependencies. The package is private and runs from the repository.
+
+```sh
+npm start -- list
+npm start -- setup 'YOUR_GOOGLE_SHEETS_URL' --model qwen3:8b
+npm test
+```
+
+Setup generates local imports under **build/** and creates missing environment secrets. It does not publish workflows. The Python command below is an alternative to the setup command.
+
 ## Quick start
 
 For an existing installation, follow the [connection instructions](docs/setup-guide.md#connect-accounts). For a fresh installation on a Mac with Docker Desktop, Python 3 and Ollama:
@@ -70,6 +88,18 @@ Start Ollama with `ollama serve` if its app is not running. Open [n8n locally](h
 ## Cost and credentials
 
 Manual entry, local generation and Gmail drafts avoid a paid search or AI subscription. Google OAuth is required for live access. Places may require billing. NVIDIA and Brevo have separate quotas. Keep 0, C and D off for the local draft route.
+
+## Google Sheets schema
+
+Import the five [CSV templates](crm/) into separate tabs of a single private spreadsheet. Match tab names to file names without the extension. Keep the header row. Fill in Config before approving a lead. Existing Outreach CRM users can keep their workbook.
+
+## Documentation
+
+- [What changed from the three original workflows](docs/changes.md)
+- [Google Places setup and scoring](docs/google-places-setup.md)
+- [Setup, credentials and a one-contact trial](docs/setup-guide.md)
+- [Arabic instructions](docs/guide-ar.md)
+- [Contributing](CONTRIBUTING.md)
 
 ## Contributing
 

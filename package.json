@@ -1,0 +1,10 @@
+{
+  "name":"outreach-os-crm",
+  "version":"1.1.0",
+  "private":true,
+  "description":"Draft-first n8n workflows for Gmail, Sheets, PostgreSQL and Ollama",
+  "license":"MIT",
+  "bin":{"outreach-os-crm":"index.js"},
+  "scripts":{"start":"node index.js","test":"node scripts/check.mjs"},
+  "engines":{"node":">=18"}
+}
