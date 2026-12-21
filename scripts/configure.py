@@ -6,6 +6,7 @@ root=Path(__file__).resolve().parents[1]
 parser=argparse.ArgumentParser()
 parser.add_argument('sheet',help='Google Sheets URL or ID')
 parser.add_argument('--model',default='qwen3:8b')
+parser.add_argument('--discovery',choices=['places','osm'],default='places')
 args=parser.parse_args()
 sid=args.sheet.split('/d/')[-1].split('/')[0].split('?')[0]
 if not re.fullmatch('[A-Za-z0-9_-]{20,}',sid):parser.error('Invalid spreadsheet ID')
@@ -30,6 +31,7 @@ if not env.exists():
 build=root/'build'
 build.mkdir(exist_ok=True)
 for src in (root/'workflows').glob('*.json'):
+ if src.name=='0-places.json' and args.discovery=='osm':src=root/'osm'/src.name
  w=json.loads(src.read_text())
  w['settings']['timezone']=zone
  target=build/src.name

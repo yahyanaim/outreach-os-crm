@@ -13,6 +13,6 @@ switch(command){
  case 'check':run(process.execPath,['scripts/check.mjs']);break;
  case 'setup':run('python3',['scripts/configure.py',...args]);break;
  default:
- console.log('Outreach OS CRM\n  npm start -- list\n  npm start -- setup <sheet-url> [--model qwen3:8b]\n  npm test\n\nImport build/ files in n8n. Start with A local + B. D sends real mail.');
+ console.log('Outreach OS CRM\n  npm start -- list\n  npm start -- setup <sheet-url> [--model qwen3:8b] [--discovery places|osm]\n  npm test\n\nImport build/ files in n8n. Start with A local + B. D sends real mail.');
  if(command && command!=='--help')process.exitCode=2;
 }

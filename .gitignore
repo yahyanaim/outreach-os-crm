@@ -22,3 +22,9 @@ backups/
 *.zip
 *.xlsx
 *.pdf
+
+# Private local directory extracts and staging files
+.osm-data/
+*.pbf
+cities.csv
+poi.csv
