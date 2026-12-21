@@ -40,6 +40,8 @@ for src in (root/'workflows').glob('*.json'):
  for n in w['nodes']:
   p=n['parameters']
   if n['type'].endswith('formTrigger'):n['webhookId']=hooks.get(n['name']) or str(uuid.uuid4())
+  if n['type'].endswith('httpRequest') and p.get('url','').startswith('https://sheets.googleapis.com/v4/spreadsheets/'):
+   p['url']=p['url'].replace('YOUR_SPREADSHEET_ID',sid)
   if n['type'].endswith('googleSheets'):p['documentId']['value']=sid
   if p.get('url','').endswith(':11434/api/chat'):
    p['jsonBody']=p['jsonBody'].replace("'qwen3:8b'",json.dumps(args.model))

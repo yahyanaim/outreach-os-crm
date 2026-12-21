@@ -59,7 +59,7 @@ BEGIN
     RETURN QUERY
         INSERT INTO public.outreach_events AS e (lead_id,stage,email,created_at)
         SELECT p_lead,p_stage::smallint,lower(trim(p_email)),at_time
-        WHERE NOT EXISTS (SELECT 1 FROM public.suppression s WHERE lower(s.email)=lower(trim(p_email)))
+        WHERE NOT EXISTS (SELECT 1 FROM public.suppression s WHERE lower(s.email) IN (lower(trim(p_email)), '@'||split_part(lower(trim(p_email)),'@',2)))
         ON CONFLICT DO NOTHING RETURNING e.lead_id,e.stage;
 END;
 $claim$;

@@ -43,7 +43,9 @@ flowchart LR
   L --> D[Gmail draft]
   D --> H[Human sends]
   H --> B[Thread monitor]
-  B -->|Reply| X[Suppress and stop]
+  B -->|Reply| X[Pause and review]
+  B --> Y[Companies, tasks and interactions]
+  Y --> Z[Confirmed deals and reporting]
   B -->|Sent| S
 ```
 
@@ -55,7 +57,7 @@ flowchart LR
 | [0 · Google Places](workflows/0-places.json) | Manual, alternative | Places search, website checks, NVIDIA fit and unapproved CRM rows |
 | [A local](workflows/A-local-gmail-drafts.json) | 09:00 | Writes Gmail drafts using Ollama on the host |
 | [A NVIDIA](workflows/A-nvidia-gmail-drafts.json) | Alternative to A local | Uses the model selected in Config |
-| [B](workflows/B-gmail-monitor.json) | Every 30 minutes | Detects sends and replies, clears pending drafts and records suppression |
+| [B](workflows/B-gmail-monitor.json) | Every 30 minutes | Reconciles CRM, pauses replies and verifies missing drafts |
 | [C](workflows/C-brevo-monitor.json) | Brevo only | Looks for responses in the reply mailbox |
 | [D](workflows/D-brevo-auto.json) | Explicit opt-in only | Sends real mail via Brevo without a review step |
 | [L](workflows/L-local-writing-check.json) | Manual | Calls the real local model without email or Sheets access |
@@ -118,6 +120,28 @@ Refresh manually by repeating the extract and load step. Keep the attribution in
 ## Cost and credentials
 
 Manual entry, local generation and Gmail drafts avoid a paid search or AI subscription. Google OAuth is required for live access. Places may require billing. NVIDIA and Brevo have separate quotas. Keep 0, C and D off for the local draft route.
+
+## CRM automation and approval
+
+**The new template starts empty.** Keep real prospects in the owner's private CRM. The default is 10 reservations per calendar day, French web development drafts and manual Gmail delivery. Set your own offer and sender before use. A cap is a ceiling, not a daily target. Unfinished reservations count. A local and A NVIDIA are alternatives. Keep D unpublished unless real automatic delivery has been separately authorized.
+
+| Event | What happens | What you decide |
+|---|---|---|
+| Discovery or manual entry | B adds missing Companies by normalized name. Lead scoring, Dashboard and Forecast use formulas. | Verify the business, public contact, source and actual permission. |
+| Draft ready | B creates a review task. Calendar reflects dated tasks. | Review the text and send manually if appropriate. |
+| Sent or replied | B updates Leads, Activity and the ledger. It records sent and reply events in Interactions. | Read replies and set the category yourself. |
+| Reply | The sequence stops and approval resets. Only a matching pending follow-up can be removed. | Select `Opt-out` for global exclusion. Do not infer permission from a listing. |
+| Interested | B creates a review task. | If a deal is justified, add `[DEAL]` in Leads notes. The next sync creates one Qualified deal if none exists. |
+| Deal changed | B records observed stage changes, sets a missing close date on Won or Lost and tracks a dated next step. | Enter the amount, expected close date, next step and outcome. |
+
+Use the complete 17-tab CRM. Preserve headers, order, formulas and hidden helpers. Set the spreadsheet and n8n to the same IANA time zone. Assign the same Google Sheets OAuth2 credential to **Resolve CRM tabs**, **CRM snapshot** and **Apply CRM changes** in B as to its Sheets nodes. These HTTP nodes call only sheets.googleapis.com. Bind **Sync exclusions** and the other PostgreSQL nodes to the existing database. B resolves numerical tab IDs from the owner's workbook at runtime. Check that each generated Sheets endpoint contains the private copy's ID before publishing.
+
+Run B every 30 minutes. Formula fields can change sooner. Keep the same lead ID across updates and do not sort or edit the sheet during synchronization. A confirmed missing draft enters NEEDS_REVIEW. Check Gmail and the ledger before retrying. Opt-outs are sticky in Sheets and PostgreSQL. A reply alone does not constitute an opt-out. Dashboard eligibility is an estimate. PostgreSQL enforces the cap. CRM points are separate from NVIDIA fit. No Google star ratings are assigned to OSM records.
+
+After converting the XLSX, Google may allocate only 1,000 rows to otherwise blank tabs. Before importing B, increase the grid if needed to at least 1,501 rows on Leads, 5,001 on Activity and 1,001 on Suppression. Append only the missing rows at the bottom and preserve the headers. Keep columns P–R in Lead scoring and Z in Deals for internal calculations. Confirm the header layout in Leads, Companies, Tasks, Interactions, Deals, Activity and Suppression before enabling B. Run B only on a complete workbook.
+
+The current sync window covers 1,500 leads, 600 companies, 600 deals, 800 tasks, 800 interactions, 5,000 activity rows and 1,000 suppression entries. Check capacity before loading larger lists. Keep notes and source links, including required attribution. Never guess missing addresses or approve by default.
+
 
 ## Google Sheets schema
 

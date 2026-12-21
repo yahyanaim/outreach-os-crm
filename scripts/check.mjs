@@ -59,3 +59,34 @@ for (const f of files) {
  }
 }
 console.log('Portable defaults, headers and claim gates OK');
+
+const monitor=JSON.parse(readFileSync(new URL('B-gmail-monitor.json',base),'utf8'));
+const byName=Object.fromEntries(monitor.nodes.map(n=>[n.name,n]));
+for(const name of ['Resolve CRM tabs','CRM snapshot','Apply CRM changes']){
+ const p=byName[name].parameters;
+ assert(p.url.startsWith('https://sheets.googleapis.com/v4/spreadsheets/YOUR_SPREADSHEET_ID'));
+ assert.equal(p.nodeCredentialType,'googleSheetsOAuth2Api');
+}
+const reconcile=new Function('$','$json','$now',byName['Reconcile CRM'].parameters.jsCode);
+const names=['Leads','Companies','Tasks','Interactions','Deals','Activity','Suppression'];
+const lead=['fresh-1',46000,'','Synthetic clinic','','public@qa.invalid','','','Morocco','OpenStreetMap','Clinic','B','Owner fixture','','NO','NO','DRAFT_READY',0];
+const rows=[[lead],[],[],[],[],[],[]];
+const existing=structuredClone(rows);
+const props=names.map((title,i)=>({properties:{title,sheetId:i*19}})).reverse();
+function run(){
+ const nodes={'Resolve CRM tabs':{sheets:props},'CRM snapshot':{valueRanges:rows.map(values=>({values}))}};
+ return reconcile(key=>({first:()=>({json:nodes[key]})}),{events:[],denied:[]},{toISODate:()=>'2026-01-01'});
+}
+const first=run()[0].json.requests;
+assert(first.some(r=>r.updateCells.start.sheetId===19&&r.updateCells.start.columnIndex===1));
+assert(first.some(r=>r.updateCells.start.sheetId===38&&r.updateCells.start.columnIndex===2));
+assert.deepEqual(existing[0],rows[0]);
+assert.deepEqual(run(),[]);
+lead[16]='REPLIED';lead[24]='Interested';
+rows[5].push(['2026-01-01T12:00:00Z',lead[0],lead[5],'REPLIED',0]);
+run();assert.equal(rows[4].length,0);assert.equal(rows[3].length,1);
+lead[25]='[DEAL]';run();run();assert.equal(rows[4].length,1);
+rows[4][0][5]='Won';run();assert(rows[4][0][14]);
+lead[24]='Opt-out';run();assert.equal(lead[15],'YES');assert.equal(rows[6].length,1);
+props.pop();assert.throws(run,/Missing CRM tab/);
+console.log('CRM checks passed with synthetic IDs, repeated sync, reply, task, opt-out and deal transitions');
